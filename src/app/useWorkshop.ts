@@ -1,15 +1,22 @@
-import { useState } from 'react';
+import { useMemo,useState } from 'react';
 import type { Appearance,Cut,Kind,Point } from '../shared/document';
 import { clamp,contains } from '../shared/geometry';
 import { candidates,counts,initial } from '../features/growth';
 import { refine,coarsen } from '../features/replacement';
 import { exportPng,usePlayback } from '../features/exhibition';
+import { buildElectro } from '../features/electro';
+import type { CutSel } from '../features/electro';
+import { HORIZON } from '../features/electro/model/params';
 
 export function useWorkshop() {
   const [state,setState]=useState(()=>initial()),[kind,setKind]=useState<Kind>('slender');
   const [appearance,setAppearance]=useState<Appearance>({marks:false,outlines:true,palette:'mineral'});
   const [cut,setCrop]=useState<Cut>({x:0,y:0,width:800,height:800}),[showCut,setShowCut]=useState(false),[scale,setScale]=useState(2),[pending,setPending]=useState(false);
   const playback=usePlayback(state.placed.length);
+  const [mode,setMode]=useState<'build'|'electro'>('build');
+  const [cutSel,setCutSel]=useState<CutSel>('auto');
+  const eplay=usePlayback(HORIZON);
+  const electro=useMemo(()=>mode==='electro'&&state.placed.length>=30?buildElectro(state.placed,cutSel):null,[mode,state.placed,cutSel]);
   function add() {
     const next=candidates(state.stock,state.placed,kind)[0];
     if(!next){setState(s=>({...s,message:'当前前沿没有这个砖型的匹配位置，请换另一种砖。'}));return;}
@@ -41,6 +48,7 @@ export function useWorkshop() {
     finally{setPending(false);}
   }
   return {state,kind,setKind,appearance,setAppearance,cut,setCut,showCut,setShowCut,scale,setScale,pending,playback,add,fill,choose,download,
+    mode,setMode,cutSel,setCutSel,eplay,electro,
     available:counts(state.stock,state.placed),selected:state.placed.find(t=>t.id===state.selected)??null,
     reset:()=>setState(initial(state.generation)),generation:(n:number)=>setState(initial(n)),
     refine:()=>setState(refine),coarsen:()=>setState(coarsen)};
